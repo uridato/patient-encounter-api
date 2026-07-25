@@ -7,9 +7,7 @@ const app = buildApp();
 
 try {
   await app.listen({ port, host });
-  // eslint-disable-next-line no-console -- replaced by structured logger in T4
-  console.log(`patient-encounter-api listening on ${host}:${port}`);
 } catch (err) {
-  console.error('failed to start server', err);
+  app.log.error(err, 'failed to start server');
   process.exit(1);
 }
