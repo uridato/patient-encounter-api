@@ -6,5 +6,8 @@ ensure_env
 ensure_deps
 start_db
 
+echo '==> running migrations'
+npm run migrate
+
 echo '==> starting dev server (watch mode)'
 exec npm run dev
