@@ -3,6 +3,9 @@ import type { AppDeps } from '../app.js';
 import { sha256Hex, type Actor } from '../plugins/auth.js';
 import type { Encounter } from '../domain/encounter.js';
 import type { EncounterRepository } from '../repositories/encounter-repository.js';
+import type { AuditRepository } from '../repositories/audit-repository.js';
+import type { AuditRecord, NewAuditEntry } from '../domain/audit.js';
+import type { Queryable } from '../lib/db.js';
 
 export const TEST_API_KEY = 'pek_test_0123456789abcdef';
 
@@ -46,15 +49,45 @@ export function makeInMemoryEncounterRepository(): EncounterRepository & {
   };
 }
 
+/** In-memory AuditRepository with entries exposed for assertions. */
+export function makeInMemoryAuditRepository(): AuditRepository & {
+  entries: NewAuditEntry[];
+} {
+  const entries: NewAuditEntry[] = [];
+  return {
+    entries,
+    async insert(entry) {
+      entries.push(entry);
+    },
+    async list(query) {
+      const records: AuditRecord[] = entries.map((e, i) => ({
+        id: i + 1,
+        actor: e.actor,
+        action: e.action,
+        resourceType: e.resourceType,
+        resourceId: e.resourceId ?? null,
+        patientId: e.patientId ?? null,
+        requestId: e.requestId,
+        occurredAt: new Date().toISOString(),
+      }));
+      return records.reverse().slice(query.offset, query.offset + query.limit);
+    },
+  };
+}
+
 /**
  * In-memory AppDeps for unit tests: one known API key resolving to
  * TEST_ACTOR, everything else rejected; encounters held in a Map.
+ * runInTransaction has no transactional semantics over the fakes — that
+ * atomicity is covered by the integration tests (T10).
  */
 export function makeTestDeps(overrides: Partial<AppDeps> = {}): AppDeps {
   const knownHash = sha256Hex(TEST_API_KEY);
   return {
     apiKeyLookup: async (hash) => (hash === knownHash ? TEST_ACTOR : null),
     encounterRepository: makeInMemoryEncounterRepository(),
+    auditRepository: makeInMemoryAuditRepository(),
+    runInTransaction: async (fn) => fn(undefined as unknown as Queryable),
     ...overrides,
   };
 }

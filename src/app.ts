@@ -4,8 +4,12 @@ import { buildLoggerOptions } from './lib/logger.js';
 import { registerErrorHandling } from './plugins/error-handling.js';
 import { registerAuth, type ApiKeyLookup } from './plugins/auth.js';
 import { registerEncounterRoutes } from './routes/encounters.js';
+import { registerAuditRoutes } from './routes/audit.js';
 import { makeEncounterService } from './services/encounter-service.js';
+import { makeAuditService } from './services/audit-service.js';
 import type { EncounterRepository } from './repositories/encounter-repository.js';
+import type { AuditRepository } from './repositories/audit-repository.js';
+import type { RunInTransaction } from './lib/db.js';
 
 /**
  * Injectable dependencies (repositories + lookups). Production wiring
@@ -16,6 +20,8 @@ import type { EncounterRepository } from './repositories/encounter-repository.js
 export interface AppDeps {
   apiKeyLookup: ApiKeyLookup;
   encounterRepository: EncounterRepository;
+  auditRepository: AuditRepository;
+  runInTransaction: RunInTransaction;
 }
 
 export interface BuildAppOptions {
@@ -44,7 +50,15 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   // Lets an API consumer verify their key; returns only green-classified data.
   app.get('/whoami', async (req) => ({ actor: req.actor }));
 
-  registerEncounterRoutes(app, makeEncounterService(opts.deps.encounterRepository));
+  registerEncounterRoutes(
+    app,
+    makeEncounterService({
+      encounters: opts.deps.encounterRepository,
+      audit: opts.deps.auditRepository,
+      runInTransaction: opts.deps.runInTransaction,
+    }),
+  );
+  registerAuditRoutes(app, makeAuditService(opts.deps.auditRepository));
 
   return app;
 }

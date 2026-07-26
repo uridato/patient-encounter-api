@@ -1,4 +1,4 @@
-import type { DbPool } from '../lib/db.js';
+import type { DbPool, Queryable } from '../lib/db.js';
 import type {
   CreateEncounterInput,
   Encounter,
@@ -6,7 +6,8 @@ import type {
 } from '../domain/encounter.js';
 
 export interface EncounterRepository {
-  insert(input: CreateEncounterInput, createdBy: string): Promise<Encounter>;
+  /** Pass the transaction's Queryable to group with other writes. */
+  insert(input: CreateEncounterInput, createdBy: string, q?: Queryable): Promise<Encounter>;
   findById(encounterId: string): Promise<Encounter | null>;
   list(query: ListEncountersQuery): Promise<Encounter[]>;
 }
@@ -41,8 +42,8 @@ function toEncounter(row: EncounterRow): Encounter {
 
 export function makeEncounterRepository(pool: DbPool): EncounterRepository {
   return {
-    async insert(input, createdBy) {
-      const { rows } = await pool.query<EncounterRow>(
+    async insert(input, createdBy, q = pool) {
+      const { rows } = await q.query<EncounterRow>(
         `insert into encounters
            (patient_id, provider_id, encounter_date, encounter_type, clinical_data, created_by)
          values ($1, $2, $3, $4, $5, $6)

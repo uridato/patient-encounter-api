@@ -1,10 +1,15 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   CreateEncounterSchema,
   EncounterIdSchema,
   ListEncountersQuerySchema,
 } from '../domain/encounter.js';
-import type { EncounterService } from '../services/encounter-service.js';
+import type { EncounterService, RequestContext } from '../services/encounter-service.js';
+
+/** The auth hook guarantees actor is set on every non-public route. */
+function ctxOf(req: FastifyRequest): RequestContext {
+  return { actor: req.actor!, requestId: String(req.id) };
+}
 
 export function registerEncounterRoutes(
   app: FastifyInstance,
@@ -12,9 +17,9 @@ export function registerEncounterRoutes(
 ): void {
   app.post('/encounters', async (req, reply) => {
     // Zod throws on invalid input; the central error handler maps it to a
-    // 400 with field-level details. req.actor is set by the auth hook.
+    // 400 with field-level details.
     const input = CreateEncounterSchema.parse(req.body);
-    const encounter = await encounterService.create(input, req.actor!);
+    const encounter = await encounterService.create(input, ctxOf(req));
 
     req.log.info(
       { encounterId: encounter.encounterId, encounterType: encounter.encounterType },
@@ -25,7 +30,7 @@ export function registerEncounterRoutes(
 
   app.get('/encounters/:encounterId', async (req) => {
     const { encounterId } = EncounterIdSchema.parse(req.params);
-    const encounter = await encounterService.getById(encounterId, req.actor!);
+    const encounter = await encounterService.getById(encounterId, ctxOf(req));
 
     req.log.info({ encounterId }, 'encounter read');
     return encounter;
@@ -33,10 +38,13 @@ export function registerEncounterRoutes(
 
   app.get('/encounters', async (req) => {
     const query = ListEncountersQuerySchema.parse(req.query);
-    const items = await encounterService.list(query, req.actor!);
+    const items = await encounterService.list(query, ctxOf(req));
 
     // Filter values (patientId, dates) are PHI — log only shape and size.
-    req.log.info({ resultCount: items.length, limit: query.limit, offset: query.offset }, 'encounters listed');
+    req.log.info(
+      { resultCount: items.length, limit: query.limit, offset: query.offset },
+      'encounters listed',
+    );
     return { items, limit: query.limit, offset: query.offset };
   });
 }
