@@ -1,5 +1,8 @@
+import { loadDotEnv } from './lib/env.js';
 import { buildApp } from './app.js';
 import { createPool, makeRunInTransaction } from './lib/db.js';
+
+loadDotEnv();
 import { makeApiKeyRepository } from './repositories/api-key-repository.js';
 import { makeEncounterRepository } from './repositories/encounter-repository.js';
 import { makeAuditRepository } from './repositories/audit-repository.js';

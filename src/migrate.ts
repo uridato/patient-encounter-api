@@ -1,6 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
+import { loadDotEnv } from './lib/env.js';
+
+loadDotEnv();
 
 /**
  * Minimal forward-only migration runner: applies migrations/*.sql in

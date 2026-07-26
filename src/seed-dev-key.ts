@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
+import { loadDotEnv } from './lib/env.js';
 import { createPool } from './lib/db.js';
 import { sha256Hex } from './plugins/auth.js';
+
+loadDotEnv();
 
 /**
  * Dev/demo tool: generates an API key, stores its hash, prints the
