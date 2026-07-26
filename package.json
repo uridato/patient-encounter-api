@@ -12,6 +12,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "migrate": "tsx --env-file-if-exists=.env src/migrate.ts",
+    "seed:dev-key": "tsx --env-file-if-exists=.env src/seed-dev-key.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },

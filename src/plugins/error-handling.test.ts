@@ -2,6 +2,9 @@ import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { buildApp } from '../app.js';
+import { makeTestDeps, TEST_API_KEY } from '../testing/test-deps.js';
+
+const AUTH_HEADER = { authorization: `Bearer ${TEST_API_KEY}` };
 
 function captureStream(): { stream: Writable; output: () => string } {
   const chunks: string[] = [];
@@ -21,7 +24,7 @@ const BodySchema = z.object({
 
 function buildTestApp() {
   const { stream, output } = captureStream();
-  const app = buildApp({ logStream: stream });
+  const app = buildApp({ deps: makeTestDeps(), logStream: stream });
   app.post('/validated', async (req) => {
     const body = BodySchema.parse(req.body);
     return { ok: true, encounterType: body.encounterType };
@@ -38,6 +41,7 @@ describe('error handling', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/validated',
+      headers: AUTH_HEADER,
       // valid patientId (PHI) alongside an invalid field — the validation
       // details must reference fields by PATH, never quote submitted values
       payload: { encounterType: 'nope', patientId: 'P123' },
@@ -56,7 +60,7 @@ describe('error handling', () => {
 
   it('returns generic 500 without internal details, logs server-side', async () => {
     const { app, output } = buildTestApp();
-    const res = await app.inject({ method: 'GET', url: '/boom' });
+    const res = await app.inject({ method: 'GET', url: '/boom', headers: AUTH_HEADER });
     await app.close();
 
     expect(res.statusCode).toBe(500);
@@ -80,7 +84,7 @@ describe('error handling', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/validated',
-      headers: { 'content-type': 'application/json' },
+      headers: { ...AUTH_HEADER, 'content-type': 'application/json' },
       payload: '{"patientId": "P123", broken',
     });
     await app.close();
@@ -92,7 +96,7 @@ describe('error handling', () => {
 
   it('404s unknown routes with a safe envelope', async () => {
     const { app } = buildTestApp();
-    const res = await app.inject({ method: 'GET', url: '/nope' });
+    const res = await app.inject({ method: 'GET', url: '/nope', headers: AUTH_HEADER });
     await app.close();
 
     expect(res.statusCode).toBe(404);

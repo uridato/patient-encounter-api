@@ -1,6 +1,7 @@
 import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { makeTestDeps } from '../testing/test-deps.js';
 import { REDACTED, safeLogPayload, UNCLASSIFIED } from './logger.js';
 
 function captureStream(): { stream: Writable; lines: () => string[] } {
@@ -43,7 +44,7 @@ describe('safeLogPayload', () => {
 describe('request logging', () => {
   it('never logs PHI passed via query string', async () => {
     const { stream, lines } = captureStream();
-    const app = buildApp({ logStream: stream });
+    const app = buildApp({ deps: makeTestDeps(), logStream: stream });
 
     await app.inject({
       method: 'GET',
