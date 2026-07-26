@@ -1,8 +1,14 @@
 import type { DbPool } from '../lib/db.js';
-import type { CreateEncounterInput, Encounter } from '../domain/encounter.js';
+import type {
+  CreateEncounterInput,
+  Encounter,
+  ListEncountersQuery,
+} from '../domain/encounter.js';
 
 export interface EncounterRepository {
   insert(input: CreateEncounterInput, createdBy: string): Promise<Encounter>;
+  findById(encounterId: string): Promise<Encounter | null>;
+  list(query: ListEncountersQuery): Promise<Encounter[]>;
 }
 
 interface EncounterRow {
@@ -53,6 +59,38 @@ export function makeEncounterRepository(pool: DbPool): EncounterRepository {
       const row = rows[0];
       if (!row) throw new Error('insert returned no row');
       return toEncounter(row);
+    },
+
+    async findById(encounterId) {
+      const { rows } = await pool.query<EncounterRow>(
+        'select * from encounters where encounter_id = $1',
+        [encounterId],
+      );
+      return rows[0] ? toEncounter(rows[0]) : null;
+    },
+
+    async list(query) {
+      // Filters compose as AND; every value is a bind parameter.
+      const where: string[] = [];
+      const params: unknown[] = [];
+      const bind = (value: unknown): string => {
+        params.push(value);
+        return `$${params.length}`;
+      };
+
+      if (query.patientId) where.push(`patient_id = ${bind(query.patientId)}`);
+      if (query.providerId) where.push(`provider_id = ${bind(query.providerId)}`);
+      if (query.from) where.push(`encounter_date >= ${bind(query.from)}`);
+      if (query.to) where.push(`encounter_date <= ${bind(query.to)}`);
+
+      const whereSql = where.length > 0 ? `where ${where.join(' and ')}` : '';
+      const { rows } = await pool.query<EncounterRow>(
+        `select * from encounters ${whereSql}
+         order by encounter_date desc, encounter_id
+         limit ${bind(query.limit)} offset ${bind(query.offset)}`,
+        params,
+      );
+      return rows.map(toEncounter);
     },
   };
 }

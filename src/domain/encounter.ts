@@ -31,6 +31,26 @@ export const CreateEncounterSchema = z.object({
 
 export type CreateEncounterInput = z.infer<typeof CreateEncounterSchema>;
 
+export const EncounterIdSchema = z.object({
+  encounterId: z.uuid(),
+});
+
+/**
+ * List filters. limit is capped low enough that a single response can't
+ * become a bulk PHI export; offset pagination is fine at this scale
+ * (keyset pagination is the documented production path).
+ */
+export const ListEncountersQuerySchema = z.object({
+  patientId: z.string().min(1).max(64).optional(),
+  providerId: z.string().min(1).max(64).optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export type ListEncountersQuery = z.infer<typeof ListEncountersQuerySchema>;
+
 export interface Encounter {
   encounterId: string;
   patientId: string;

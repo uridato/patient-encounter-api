@@ -29,6 +29,20 @@ export function makeInMemoryEncounterRepository(): EncounterRepository & {
       store.set(encounter.encounterId, encounter);
       return encounter;
     },
+
+    async findById(encounterId) {
+      return store.get(encounterId) ?? null;
+    },
+
+    async list(query) {
+      return [...store.values()]
+        .filter((e) => !query.patientId || e.patientId === query.patientId)
+        .filter((e) => !query.providerId || e.providerId === query.providerId)
+        .filter((e) => !query.from || e.encounterDate >= new Date(query.from).toISOString())
+        .filter((e) => !query.to || e.encounterDate <= new Date(query.to).toISOString())
+        .sort((a, b) => b.encounterDate.localeCompare(a.encounterDate))
+        .slice(query.offset, query.offset + query.limit);
+    },
   };
 }
 
