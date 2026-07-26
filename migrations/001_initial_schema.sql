@@ -1,8 +1,10 @@
 -- Core schema: encounters (PHI), audit_log (PHI by linkage), api_keys.
 --
--- encounter_type is TEXT, not an enum/CHECK: the allowed values are enforced
--- by Zod at the API boundary, so adding an encounter type is a one-line code
--- change with no migration. Trade-off documented in the README.
+-- Schema-wide policy: domain value-sets (encounter_type here, and any future
+-- ones) are TEXT, enforced by Zod at the API boundary rather than by DB
+-- enums/CHECK constraints. Vocabulary evolves in code without migrations;
+-- the trade-off is that the DB does not defend against writers that bypass
+-- the API. Documented in the README.
 
 create table encounters (
   encounter_id   uuid primary key default gen_random_uuid(),

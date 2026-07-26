@@ -1,6 +1,7 @@
 import { buildApp } from './app.js';
 import { createPool } from './lib/db.js';
 import { makeApiKeyRepository } from './repositories/api-key-repository.js';
+import { makeEncounterRepository } from './repositories/encounter-repository.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -17,6 +18,7 @@ const apiKeys = makeApiKeyRepository(pool);
 const app = buildApp({
   deps: {
     apiKeyLookup: (hash) => apiKeys.findActorByKeyHash(hash),
+    encounterRepository: makeEncounterRepository(pool),
   },
 });
 

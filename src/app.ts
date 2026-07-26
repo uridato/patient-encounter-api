@@ -3,13 +3,19 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { buildLoggerOptions } from './lib/logger.js';
 import { registerErrorHandling } from './plugins/error-handling.js';
 import { registerAuth, type ApiKeyLookup } from './plugins/auth.js';
+import { registerEncounterRoutes } from './routes/encounters.js';
+import { makeEncounterService } from './services/encounter-service.js';
+import type { EncounterRepository } from './repositories/encounter-repository.js';
 
 /**
- * Injectable dependencies. Production wiring (server.ts) builds these from
- * the real Postgres pool; tests substitute in-memory fakes.
+ * Injectable dependencies (repositories + lookups). Production wiring
+ * (server.ts) builds these from the real Postgres pool; tests substitute
+ * in-memory fakes. Services are constructed here so tests exercise the
+ * real business logic over fake storage.
  */
 export interface AppDeps {
   apiKeyLookup: ApiKeyLookup;
+  encounterRepository: EncounterRepository;
 }
 
 export interface BuildAppOptions {
@@ -37,6 +43,8 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
 
   // Lets an API consumer verify their key; returns only green-classified data.
   app.get('/whoami', async (req) => ({ actor: req.actor }));
+
+  registerEncounterRoutes(app, makeEncounterService(opts.deps.encounterRepository));
 
   return app;
 }
