@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { buildLoggerOptions } from './lib/logger.js';
+import { registerErrorHandling } from './plugins/error-handling.js';
 
 export interface BuildAppOptions {
   /** Capture stream for log output — used by tests to assert on logs. */
@@ -18,6 +19,8 @@ export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
     // correlation ids in the audit trail.
     genReqId: () => randomUUID(),
   });
+
+  registerErrorHandling(app);
 
   app.get('/health', async () => ({ status: 'ok' }));
 
