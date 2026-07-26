@@ -156,13 +156,18 @@ audit atomicity), prioritized future tests, and deliberate non-goals:
 
 ## How to extend
 
-| Change | Touch points |
-|---|---|
-| New encounter-type (or any value-set) value | the const array in `src/domain/encounter.ts` — nothing else |
-| New field on encounters | migration (additive) → domain schema → repository mapping → **classify it in `data-classification.ts`** → tests |
-| New filter on a list | domain query schema → one `composeWhere` line in the repository → index consideration → test |
-| New endpoint | route (parse → service call) → service method (+ audit policy decision) → repository if needed → tests |
-| New resource | mirror the encounters vertical: domain / repository / service / routes |
+Each change class has a guided recipe under [`.claude/skills/`](.claude/skills)
+— exact touch points, a checklist of the easy-to-forget steps, and a prove
+step. They double as living architecture docs (and as executable guidance
+for AI-assisted work: a Claude Code session in this repo picks them up
+automatically).
+
+| Change | Recipe | Touch points (summary) |
+|---|---|---|
+| New value in any value-set (e.g. encounter type) | [`add-value-set-value`](.claude/skills/add-value-set-value/SKILL.md) | one const array in `src/domain/` — no migration, by policy |
+| New field on an entity | [`add-entity-field`](.claude/skills/add-entity-field/SKILL.md) | migration → **classification** → domain → repository → fakes → tests |
+| New filter on a list | [`add-list-filter`](.claude/skills/add-list-filter/SKILL.md) | query schema → one `composeWhere` line → index consideration → tests |
+| New endpoint / resource | [`add-endpoint`](.claude/skills/add-endpoint/SKILL.md) | domain → repository → service (**audit policy decision**) → route → wiring → tests |
 
 The non-obvious rule: **every new field must be classified** red/amber/green
 before it ships — unclassified fields log as `[UNCLASSIFIED]` rather than
