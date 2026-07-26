@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { AppDeps } from '../app.js';
 import { sha256Hex, type Actor } from '../plugins/auth.js';
 import type { Encounter } from '../domain/encounter.js';
+import type { Prescription } from '../domain/prescription.js';
 import type { EncounterRepository } from '../repositories/encounter-repository.js';
+import type { PrescriptionRepository } from '../repositories/prescription-repository.js';
 import type { AuditRepository } from '../repositories/audit-repository.js';
 import type { AuditRecord, NewAuditEntry } from '../domain/audit.js';
 import type { Queryable } from '../lib/db.js';
@@ -27,6 +29,7 @@ export function makeInMemoryEncounterRepository(): EncounterRepository & {
         encounterDate: new Date(input.encounterDate).toISOString(),
         encounterType: input.encounterType,
         clinicalData: input.clinicalData,
+        prescriptionIds: input.prescriptionIds,
         metadata: { createdAt: now, updatedAt: now, createdBy },
       };
       store.set(encounter.encounterId, encounter);
@@ -41,10 +44,72 @@ export function makeInMemoryEncounterRepository(): EncounterRepository & {
       return [...store.values()]
         .filter((e) => !query.patientId || e.patientId === query.patientId)
         .filter((e) => !query.providerId || e.providerId === query.providerId)
+        .filter((e) => !query.prescriptionId || e.prescriptionIds.includes(query.prescriptionId))
         .filter((e) => !query.from || e.encounterDate >= new Date(query.from).toISOString())
         .filter((e) => !query.to || e.encounterDate <= new Date(query.to).toISOString())
         .sort((a, b) => b.encounterDate.localeCompare(a.encounterDate))
         .slice(query.offset, query.offset + query.limit);
+    },
+  };
+}
+
+/** In-memory PrescriptionRepository mirroring the SQL semantics. */
+export function makeInMemoryPrescriptionRepository(): PrescriptionRepository & {
+  store: Map<string, Prescription>;
+} {
+  const store = new Map<string, Prescription>();
+  return {
+    store,
+    async insert(input, createdBy) {
+      const now = new Date().toISOString();
+      const prescription: Prescription = {
+        prescriptionId: randomUUID(),
+        patientId: input.patientId,
+        providerId: input.providerId,
+        medicationCode: input.medicationCode,
+        medicationDisplay: input.medicationDisplay,
+        status: input.status,
+        dosageText: input.dosageText,
+        refillsAllowed: input.refillsAllowed,
+        authoredOn: new Date(input.authoredOn).toISOString(),
+        metadata: { createdAt: now, updatedAt: now, createdBy },
+      };
+      store.set(prescription.prescriptionId, prescription);
+      return prescription;
+    },
+
+    async findById(prescriptionId) {
+      return store.get(prescriptionId) ?? null;
+    },
+
+    async list(query) {
+      return [...store.values()]
+        .filter((r) => !query.patientId || r.patientId === query.patientId)
+        .filter((r) => !query.providerId || r.providerId === query.providerId)
+        .filter((r) => !query.status || r.status === query.status)
+        .sort((a, b) => b.authoredOn.localeCompare(a.authoredOn))
+        .slice(query.offset, query.offset + query.limit);
+    },
+
+    async update(prescriptionId, patch) {
+      const existing = store.get(prescriptionId);
+      if (!existing) return null;
+      const updated: Prescription = {
+        ...existing,
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.dosageText !== undefined ? { dosageText: patch.dosageText } : {}),
+        ...(patch.refillsAllowed !== undefined ? { refillsAllowed: patch.refillsAllowed } : {}),
+        metadata: { ...existing.metadata, updatedAt: new Date().toISOString() },
+      };
+      store.set(prescriptionId, updated);
+      return updated;
+    },
+
+    async delete(prescriptionId) {
+      const existing = store.get(prescriptionId);
+      if (!existing) return null;
+      store.delete(prescriptionId);
+      return existing;
     },
   };
 }
@@ -86,6 +151,7 @@ export function makeTestDeps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     apiKeyLookup: async (hash) => (hash === knownHash ? TEST_ACTOR : null),
     encounterRepository: makeInMemoryEncounterRepository(),
+    prescriptionRepository: makeInMemoryPrescriptionRepository(),
     auditRepository: makeInMemoryAuditRepository(),
     runInTransaction: async (fn) => fn(undefined as unknown as Queryable),
     ...overrides,

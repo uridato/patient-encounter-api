@@ -60,7 +60,12 @@ curl -s -H "Authorization: Bearer $KEY" 'localhost:3000/audit/encounters?from=20
 | `GET /whoami` | verify a key | returns the actor (provider) behind the key |
 | `POST /encounters` | create encounter | 201 + record; validated by Zod |
 | `GET /encounters/:encounterId` | fetch one | UUID-validated param; safe 404 |
-| `GET /encounters` | filtered list | `patientId`, `providerId`, `from`, `to`, `limit` (≤100), `offset` |
+| `GET /encounters` | filtered list | `patientId`, `providerId`, `prescriptionId`, `from`, `to`, `limit` (≤100), `offset` |
+| `POST /prescriptions` | create prescription | FHIR MedicationRequest-shaped; status defaults `active` |
+| `GET /prescriptions/:prescriptionId` | fetch one | UUID-validated; safe 404 |
+| `GET /prescriptions` | filtered list | `patientId`, `providerId`, `status`, `limit`, `offset` |
+| `PATCH /prescriptions/:prescriptionId` | partial update | `status`, `dosageText`, `refillsAllowed` (≥1 required) |
+| `DELETE /prescriptions/:prescriptionId` | delete | 204; deletion audited with patient linkage |
 | `GET /audit/encounters` | compliance trail | `from`, `to`, `limit`, `offset`; who accessed whose data, when |
 
 **Auth:** `Authorization: Bearer <key>` on everything but `/health`.

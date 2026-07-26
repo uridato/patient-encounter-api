@@ -33,14 +33,22 @@ export const FIELD_CLASSIFICATIONS: Readonly<Record<string, Classification>> = {
   address: 'red',
   clinicalData: 'red',
   encounterDate: 'red',
+  // prescriptions: what is prescribed reveals treatment/condition
+  medicationCode: 'red',
+  medicationDisplay: 'red',
+  authoredOn: 'red',
 
   // amber — may contain PHI
   notes: 'amber',
   reason: 'amber',
   description: 'amber',
+  dosageText: 'amber',
 
   // green — operational
   encounterId: 'green',
+  prescriptionId: 'green',
+  prescriptionIds: 'green',
+  refillsAllowed: 'green',
   providerId: 'green',
   encounterType: 'green',
   createdAt: 'green',

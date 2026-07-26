@@ -1,15 +1,11 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import {
   CreateEncounterSchema,
   EncounterIdSchema,
   ListEncountersQuerySchema,
 } from '../domain/encounter.js';
-import type { EncounterService, RequestContext } from '../services/encounter-service.js';
-
-/** The auth hook guarantees actor is set on every non-public route. */
-function ctxOf(req: FastifyRequest): RequestContext {
-  return { actor: req.actor!, requestId: String(req.id) };
-}
+import type { EncounterService } from '../services/encounter-service.js';
+import { ctxOf } from './context.js';
 
 export function registerEncounterRoutes(
   app: FastifyInstance,

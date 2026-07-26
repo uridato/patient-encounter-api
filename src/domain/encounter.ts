@@ -11,6 +11,7 @@ export const ENCOUNTER_TYPES = [
   'initial_assessment',
   'follow_up',
   'treatment_session',
+  'medication_review',
 ] as const;
 
 export type EncounterType = (typeof ENCOUNTER_TYPES)[number];
@@ -27,6 +28,8 @@ export const CreateEncounterSchema = z.object({
   encounterDate: z.iso.datetime({ offset: true }),
   encounterType: z.enum(ENCOUNTER_TYPES),
   clinicalData: z.record(z.string(), z.unknown()).default({}),
+  /** Prescriptions written/reviewed in this encounter (see migration 003). */
+  prescriptionIds: z.array(z.uuid()).max(50).default([]),
 });
 
 export type CreateEncounterInput = z.infer<typeof CreateEncounterSchema>;
@@ -43,6 +46,7 @@ export const EncounterIdSchema = z.object({
 export const ListEncountersQuerySchema = z.object({
   patientId: z.string().min(1).max(64).optional(),
   providerId: z.string().min(1).max(64).optional(),
+  prescriptionId: z.uuid().optional(),
   from: z.iso.datetime({ offset: true }).optional(),
   to: z.iso.datetime({ offset: true }).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -58,6 +62,7 @@ export interface Encounter {
   encounterDate: string; // ISO 8601
   encounterType: string;
   clinicalData: Record<string, unknown>;
+  prescriptionIds: string[];
   metadata: {
     createdAt: string;
     updatedAt: string;

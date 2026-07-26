@@ -4,6 +4,11 @@ export const AUDIT_ACTIONS = [
   'encounter.create',
   'encounter.read',
   'encounter.list',
+  'prescription.create',
+  'prescription.read',
+  'prescription.list',
+  'prescription.update',
+  'prescription.delete',
   'audit.read',
 ] as const;
 
@@ -13,7 +18,7 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export interface NewAuditEntry {
   actor: string;
   action: AuditAction;
-  resourceType: 'encounter' | 'audit_log';
+  resourceType: 'encounter' | 'prescription' | 'audit_log';
   resourceId?: string;
   patientId?: string;
   requestId: string;

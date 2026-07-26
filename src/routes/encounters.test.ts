@@ -164,6 +164,48 @@ describe('POST /encounters', () => {
     await app.close();
   });
 
+  it('carries a medication list and filters encounters by prescription', async () => {
+    const encounterRepository = makeInMemoryEncounterRepository();
+    const app = buildApp({ deps: makeTestDeps({ encounterRepository }) });
+    const rxA = '11111111-1111-4111-8111-111111111111';
+    const rxB = '22222222-2222-4222-8222-222222222222';
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/encounters',
+      headers: AUTH_HEADER,
+      payload: { ...VALID_BODY, encounterType: 'medication_review', prescriptionIds: [rxA, rxB] },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().encounterType).toBe('medication_review');
+    expect(created.json().prescriptionIds).toEqual([rxA, rxB]);
+
+    await app.inject({ method: 'POST', url: '/encounters', headers: AUTH_HEADER, payload: VALID_BODY });
+
+    const byRx = await app.inject({
+      method: 'GET',
+      url: `/encounters?prescriptionId=${rxA}`,
+      headers: AUTH_HEADER,
+    });
+    expect(byRx.json().items).toHaveLength(1);
+    expect(byRx.json().items[0].prescriptionIds).toContain(rxA);
+
+    const byOther = await app.inject({
+      method: 'GET',
+      url: '/encounters?prescriptionId=33333333-3333-4333-8333-333333333333',
+      headers: AUTH_HEADER,
+    });
+    expect(byOther.json().items).toHaveLength(0);
+
+    const badRx = await app.inject({
+      method: 'GET',
+      url: '/encounters?prescriptionId=not-a-uuid',
+      headers: AUTH_HEADER,
+    });
+    expect(badRx.statusCode).toBe(400);
+    await app.close();
+  });
+
   it('logs the creation without any PHI', async () => {
     const { stream, output } = captureStream();
     const app = buildApp({ deps: makeTestDeps(), logStream: stream });

@@ -4,10 +4,13 @@ import { buildLoggerOptions } from './lib/logger.js';
 import { registerErrorHandling } from './plugins/error-handling.js';
 import { registerAuth, type ApiKeyLookup } from './plugins/auth.js';
 import { registerEncounterRoutes } from './routes/encounters.js';
+import { registerPrescriptionRoutes } from './routes/prescriptions.js';
 import { registerAuditRoutes } from './routes/audit.js';
 import { makeEncounterService } from './services/encounter-service.js';
+import { makePrescriptionService } from './services/prescription-service.js';
 import { makeAuditService } from './services/audit-service.js';
 import type { EncounterRepository } from './repositories/encounter-repository.js';
+import type { PrescriptionRepository } from './repositories/prescription-repository.js';
 import type { AuditRepository } from './repositories/audit-repository.js';
 import type { RunInTransaction } from './lib/db.js';
 
@@ -20,6 +23,7 @@ import type { RunInTransaction } from './lib/db.js';
 export interface AppDeps {
   apiKeyLookup: ApiKeyLookup;
   encounterRepository: EncounterRepository;
+  prescriptionRepository: PrescriptionRepository;
   auditRepository: AuditRepository;
   runInTransaction: RunInTransaction;
 }
@@ -54,6 +58,14 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
     app,
     makeEncounterService({
       encounters: opts.deps.encounterRepository,
+      audit: opts.deps.auditRepository,
+      runInTransaction: opts.deps.runInTransaction,
+    }),
+  );
+  registerPrescriptionRoutes(
+    app,
+    makePrescriptionService({
+      prescriptions: opts.deps.prescriptionRepository,
       audit: opts.deps.auditRepository,
       runInTransaction: opts.deps.runInTransaction,
     }),

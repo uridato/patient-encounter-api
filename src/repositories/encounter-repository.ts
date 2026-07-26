@@ -20,6 +20,7 @@ interface EncounterRow {
   encounter_date: Date;
   encounter_type: string;
   clinical_data: Record<string, unknown>;
+  prescription_ids: string[];
   created_at: Date;
   updated_at: Date;
   created_by: string;
@@ -33,6 +34,7 @@ function toEncounter(row: EncounterRow): Encounter {
     encounterDate: row.encounter_date.toISOString(),
     encounterType: row.encounter_type,
     clinicalData: row.clinical_data,
+    prescriptionIds: row.prescription_ids,
     metadata: {
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
@@ -46,8 +48,9 @@ export function makeEncounterRepository(pool: DbPool): EncounterRepository {
     async insert(input, createdBy, q = pool) {
       const { rows } = await q.query<EncounterRow>(
         `insert into encounters
-           (patient_id, provider_id, encounter_date, encounter_type, clinical_data, created_by)
-         values ($1, $2, $3, $4, $5, $6)
+           (patient_id, provider_id, encounter_date, encounter_type, clinical_data,
+            prescription_ids, created_by)
+         values ($1, $2, $3, $4, $5, $6, $7)
          returning *`,
         [
           input.patientId,
@@ -55,6 +58,7 @@ export function makeEncounterRepository(pool: DbPool): EncounterRepository {
           input.encounterDate,
           input.encounterType,
           JSON.stringify(input.clinicalData),
+          input.prescriptionIds,
           createdBy,
         ],
       );
@@ -76,6 +80,7 @@ export function makeEncounterRepository(pool: DbPool): EncounterRepository {
       const whereSql = composeWhere([
         query.patientId && `patient_id = ${p.bind(query.patientId)}`,
         query.providerId && `provider_id = ${p.bind(query.providerId)}`,
+        query.prescriptionId && `${p.bind(query.prescriptionId)} = any(prescription_ids)`,
         query.from && `encounter_date >= ${p.bind(query.from)}`,
         query.to && `encounter_date <= ${p.bind(query.to)}`,
       ]);

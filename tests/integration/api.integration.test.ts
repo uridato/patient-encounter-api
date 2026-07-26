@@ -4,6 +4,7 @@ import { buildApp, type AppDeps } from '../../src/app.js';
 import { createPool, makeRunInTransaction, type DbPool } from '../../src/lib/db.js';
 import { makeApiKeyRepository } from '../../src/repositories/api-key-repository.js';
 import { makeEncounterRepository } from '../../src/repositories/encounter-repository.js';
+import { makePrescriptionRepository } from '../../src/repositories/prescription-repository.js';
 import { makeAuditRepository, type AuditRepository } from '../../src/repositories/audit-repository.js';
 import { sha256Hex } from '../../src/plugins/auth.js';
 
@@ -25,6 +26,7 @@ function realDeps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     apiKeyLookup: (hash) => apiKeys.findActorByKeyHash(hash),
     encounterRepository: makeEncounterRepository(pool),
+    prescriptionRepository: makePrescriptionRepository(pool),
     auditRepository: makeAuditRepository(pool),
     runInTransaction: makeRunInTransaction(pool),
     ...overrides,
@@ -42,7 +44,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await pool.query('truncate encounters, audit_log, api_keys restart identity');
+  await pool.query('truncate encounters, prescriptions, audit_log, api_keys restart identity');
   await pool.query('insert into api_keys (key_hash, name, provider_id) values ($1, $2, $3)', [
     sha256Hex(API_KEY),
     'integration',
@@ -136,6 +138,67 @@ describe('end-to-end against real Postgres', () => {
     expect(encounters.rows[0].n).toBe(0);
     const audits = await pool.query('select count(*)::int as n from audit_log');
     expect(audits.rows[0].n).toBe(0);
+  });
+
+  it('prescription lifecycle + encounter medication-list filter on real SQL', async () => {
+    await withApp(realDeps(), async (app) => {
+      const rx = await app.inject({
+        method: 'POST',
+        url: '/prescriptions',
+        headers: AUTH_HEADER,
+        payload: {
+          patientId: 'P-int-1',
+          providerId: 'prov-int',
+          medicationCode: '104894',
+          medicationDisplay: 'Sertraline 50 MG Oral Tablet',
+          authoredOn: '2026-07-19T09:00:00Z',
+        },
+      });
+      expect(rx.statusCode).toBe(201);
+      const rxId = rx.json().prescriptionId;
+
+      const enc = await app.inject({
+        method: 'POST',
+        url: '/encounters',
+        headers: AUTH_HEADER,
+        payload: {
+          ...VALID_BODY,
+          encounterType: 'medication_review',
+          prescriptionIds: [rxId],
+        },
+      });
+      expect(enc.statusCode).toBe(201);
+
+      // any-match against text[] with GIN index — real SQL semantics
+      const hit = await app.inject({
+        method: 'GET',
+        url: `/encounters?prescriptionId=${rxId}`,
+        headers: AUTH_HEADER,
+      });
+      expect(hit.json().items).toHaveLength(1);
+      expect(hit.json().items[0].encounterType).toBe('medication_review');
+
+      const patched = await app.inject({
+        method: 'PATCH',
+        url: `/prescriptions/${rxId}`,
+        headers: AUTH_HEADER,
+        payload: { status: 'completed' },
+      });
+      expect(patched.json().status).toBe('completed');
+
+      const del = await app.inject({
+        method: 'DELETE',
+        url: `/prescriptions/${rxId}`,
+        headers: AUTH_HEADER,
+      });
+      expect(del.statusCode).toBe(204);
+    });
+
+    // delete audited with patient linkage even though the row is gone
+    const { rows } = await pool.query(
+      "select patient_id from audit_log where action = 'prescription.delete'",
+    );
+    expect(rows).toEqual([{ patient_id: 'P-int-1' }]);
   });
 
   it('audit trail date-range filtering works on real timestamps', async () => {
