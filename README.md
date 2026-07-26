@@ -173,6 +173,12 @@ The non-obvious rule: **every new field must be classified** red/amber/green
 before it ships — unclassified fields log as `[UNCLASSIFIED]` rather than
 leaking, and that marker in logs is the signal to fix the registry.
 
+**Worked example:** the branch `test-enhancment-with-skills`
+exercises all four recipes at once — a FHIR-based prescriptions vertical
+with full CRUD, an encounter medication list, a new filter, and a new
+encounter type — with `medication-enhancment-report.md` on that branch
+mapping each skill invocation to its inputs, changes, and proof.
+
 ## What we deliberately left out
 
 - **Authorization/scopes** — every valid key currently reads everything,
