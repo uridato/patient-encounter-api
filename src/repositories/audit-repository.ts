@@ -1,4 +1,5 @@
 import type { DbPool, Queryable } from '../lib/db.js';
+import { composeWhere, makeParams } from '../lib/sql.js';
 import type { AuditRecord, ListAuditQuery, NewAuditEntry } from '../domain/audit.js';
 
 export interface AuditRepository {
@@ -49,22 +50,17 @@ export function makeAuditRepository(pool: DbPool): AuditRepository {
     },
 
     async list(query) {
-      const where: string[] = [];
-      const params: unknown[] = [];
-      const bind = (value: unknown): string => {
-        params.push(value);
-        return `$${params.length}`;
-      };
+      const p = makeParams();
+      const whereSql = composeWhere([
+        query.from && `occurred_at >= ${p.bind(query.from)}`,
+        query.to && `occurred_at <= ${p.bind(query.to)}`,
+      ]);
 
-      if (query.from) where.push(`occurred_at >= ${bind(query.from)}`);
-      if (query.to) where.push(`occurred_at <= ${bind(query.to)}`);
-
-      const whereSql = where.length > 0 ? `where ${where.join(' and ')}` : '';
       const { rows } = await pool.query<AuditRow>(
         `select * from audit_log ${whereSql}
          order by occurred_at desc, id desc
-         limit ${bind(query.limit)} offset ${bind(query.offset)}`,
-        params,
+         limit ${p.bind(query.limit)} offset ${p.bind(query.offset)}`,
+        p.values,
       );
       return rows.map(toRecord);
     },

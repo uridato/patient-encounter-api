@@ -1,4 +1,5 @@
 import type { DbPool, Queryable } from '../lib/db.js';
+import { composeWhere, makeParams } from '../lib/sql.js';
 import type {
   CreateEncounterInput,
   Encounter,
@@ -71,25 +72,19 @@ export function makeEncounterRepository(pool: DbPool): EncounterRepository {
     },
 
     async list(query) {
-      // Filters compose as AND; every value is a bind parameter.
-      const where: string[] = [];
-      const params: unknown[] = [];
-      const bind = (value: unknown): string => {
-        params.push(value);
-        return `$${params.length}`;
-      };
+      const p = makeParams();
+      const whereSql = composeWhere([
+        query.patientId && `patient_id = ${p.bind(query.patientId)}`,
+        query.providerId && `provider_id = ${p.bind(query.providerId)}`,
+        query.from && `encounter_date >= ${p.bind(query.from)}`,
+        query.to && `encounter_date <= ${p.bind(query.to)}`,
+      ]);
 
-      if (query.patientId) where.push(`patient_id = ${bind(query.patientId)}`);
-      if (query.providerId) where.push(`provider_id = ${bind(query.providerId)}`);
-      if (query.from) where.push(`encounter_date >= ${bind(query.from)}`);
-      if (query.to) where.push(`encounter_date <= ${bind(query.to)}`);
-
-      const whereSql = where.length > 0 ? `where ${where.join(' and ')}` : '';
       const { rows } = await pool.query<EncounterRow>(
         `select * from encounters ${whereSql}
          order by encounter_date desc, encounter_id
-         limit ${bind(query.limit)} offset ${bind(query.offset)}`,
-        params,
+         limit ${p.bind(query.limit)} offset ${p.bind(query.offset)}`,
+        p.values,
       );
       return rows.map(toEncounter);
     },
