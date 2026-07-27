@@ -21,7 +21,12 @@
 export type Classification = 'red' | 'amber' | 'green';
 
 export const FIELD_CLASSIFICATIONS: Readonly<Record<string, Classification>> = {
-  // red — PHI
+  // red — PHI. Not every name below exists in the schema today: entries
+  // like ssn/dob/patientName are ANTICIPATORY — they feed the derived pino
+  // redact paths, so if such a key ever appears (nested in clinicalData,
+  // on a future entity, in an object logged directly) it is caught by the
+  // second net too, and reads [REDACTED] (known PHI) rather than
+  // [UNCLASSIFIED] (registry omission) in logs.
   patientId: 'red',
   patientName: 'red',
   name: 'red',
