@@ -173,11 +173,13 @@ The non-obvious rule: **every new field must be classified** red/amber/green
 before it ships — unclassified fields log as `[UNCLASSIFIED]` rather than
 leaking, and that marker in logs is the signal to fix the registry.
 
-**Worked example:** the branch `test-enhancment-with-skills`
+**Worked example:** the branch
+[`test-enhancment-with-skills`](https://github.com/uridato/patient-encounter-api/tree/test-enhancment-with-skills)
 exercises all four recipes at once — a FHIR-based prescriptions vertical
 with full CRUD, an encounter medication list, a new filter, and a new
-encounter type — with `medication-enhancment-report.md` on that branch
-mapping each skill invocation to its inputs, changes, and proof.
+encounter type — with
+[`medication-enhancment-report.md`](https://github.com/uridato/patient-encounter-api/blob/test-enhancment-with-skills/medication-enhancment-report.md)
+on that branch mapping each skill invocation to its inputs, changes, and proof.
 
 ## What we deliberately left out
 
