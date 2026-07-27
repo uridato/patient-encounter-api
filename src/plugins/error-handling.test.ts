@@ -30,7 +30,7 @@ function buildTestApp() {
     return { ok: true, encounterType: body.encounterType };
   });
   app.get('/boom', async () => {
-    throw new Error('db exploded: patient P123 row invalid');
+    throw new Error('db exploded: patient P123 (jane.doe@example.com) row invalid');
   });
   return { app, output };
 }
@@ -75,8 +75,13 @@ describe('error handling', () => {
     expect(res.body).not.toContain('P123');
     expect(res.body).not.toContain('exploded');
     expect(res.body).not.toContain('stack');
-    // ...but the full error IS logged for operators
+    // ...the error IS logged for operators, but with identifier-shaped
+    // content scrubbed even from the free-text message (T14 scrubber)
     expect(output()).toContain('db exploded');
+    expect(output()).toContain('[PATIENT-ID]');
+    expect(output()).toContain('[EMAIL]');
+    expect(output()).not.toContain('P123');
+    expect(output()).not.toContain('example.com');
   });
 
   it('handles malformed JSON without echoing the payload', async () => {

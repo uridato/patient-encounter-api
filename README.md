@@ -186,11 +186,12 @@ mapping each skill invocation to its inputs, changes, and proof.
   provider-patient relationships) is the first production requirement.
 - **Update/delete endpoints** — not requested; `updated_at` and the
   append-only trail are ready for them.
-- **Content-level PHI scrubbing of error text** — an unexpected error whose
-  *message* quotes a value (e.g. a DB error) is logged verbatim today; the
-  structured path is covered by the whitelist. Fix: a `scrubText()` layer at
-  the logger, then dedicated PHI detection (Presidio / Comprehend Medical)
-  at log shipping.
+- **ML-grade PHI detection in log text** — free-text error messages/stacks
+  DO pass through a pattern-based `scrubText()` layer (SSN, email, phone,
+  date, patient-id shapes) at the logger's `err` serializer — one choke
+  point for every logged error. But regexes can't catch names or arbitrary
+  prose; production adds dedicated detection (Presidio / Comprehend
+  Medical) at log shipping.
 - **Rate limiting, CORS, CI pipeline, key rotation endpoints** — standard,
   omitted for scope; none change the architecture.
 

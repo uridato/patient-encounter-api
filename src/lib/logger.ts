@@ -1,5 +1,7 @@
 import type { FastifyServerOptions } from 'fastify';
+import pino from 'pino';
 import { classify, REDACT_PATHS } from './data-classification.js';
+import { scrubText } from './scrub.js';
 
 export const REDACTED = '[REDACTED]';
 export const UNCLASSIFIED = '[UNCLASSIFIED]';
@@ -54,6 +56,22 @@ function resSerializer(reply: SerializableReply) {
 }
 
 /**
+ * Every logged error passes through here — one choke point. Error messages
+ * and stacks are free text that may quote PHI (driver errors echoing row
+ * values); scrub identifier-shaped content before it reaches the log line.
+ */
+function errSerializer(err: Error) {
+  const serialized = pino.stdSerializers.err(err);
+  if (typeof serialized.message === 'string') {
+    serialized.message = scrubText(serialized.message);
+  }
+  if (typeof serialized.stack === 'string') {
+    serialized.stack = scrubText(serialized.stack);
+  }
+  return serialized;
+}
+
+/**
  * Fastify logger options (fastify instantiates pino from these). `stream`
  * is injectable so tests can capture and assert on the exact log output.
  */
@@ -66,6 +84,7 @@ export function buildLoggerOptions(
     serializers: {
       req: reqSerializer,
       res: resSerializer,
+      err: errSerializer,
     },
     ...(stream ? { stream } : {}),
   };

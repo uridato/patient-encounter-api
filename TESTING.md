@@ -53,11 +53,11 @@ completeness and its self-auditing (`audit.read`), safe 404s.
 
 ## What I'd Test With More Time (prioritized)
 
-1. **Log scrubbing of thrown-error text** — today an unexpected error whose
-   *message* embeds PHI (e.g. a DB error quoting an input value) is logged
-   verbatim server-side. The content scrubber (planned) fixes it; the test
-   exists in spirit in the 500-path test and would flip to asserting clean
-   logs.
+1. **Scrub-pattern breadth** — thrown-error text now passes through the
+   pattern scrubber (the 500-path test asserts logs contain `[PATIENT-ID]`
+   /`[EMAIL]` tokens, not values), but regexes can't catch names or free
+   prose. Property-based tests over generated PHI-shaped strings, then
+   Presidio-class detection at log shipping.
 2. **Authorization scopes** — once keys carry scopes (compliance-only audit
    endpoint), test the 403 matrix.
 3. **Concurrency** — parallel creates with the same idempotency semantics,
